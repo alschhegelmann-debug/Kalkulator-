@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HT Trucks & Parts — Leistungslohn Werkstatt</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --bg2: #181c27; --bg3: #1e2333;
+    --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.14);
+    --text: #f0f2f7; --muted: #8b92a8;
+    --green: #1dce8a; --green-bg: rgba(29,206,138,0.1);
+    --amber: #f5a623; --amber-bg: rgba(245,166,35,0.1);
+    --red: #e24b4a; --red-bg: rgba(226,75,74,0.1);
+    --radius: 12px; --radius-sm: 8px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; min-height: 100vh; }
+  header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); }
+  .logo { font-size: 13px; font-weight: 600; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+  .logo span { color: var(--green); }
+  main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 0.25rem; }
+  .sub { font-size: 13px; color: var(--muted); margin-bottom: 1.5rem; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; margin-bottom: 1.5rem; }
+  .tab { flex: 1; text-align: center; padding: 9px 16px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; cursor: pointer; color: var(--muted); border: none; background: transparent; transition: all 0.2s; }
+  .tab.active { background: var(--bg3); color: var(--text); border: 1px solid var(--border2); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .section { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; }
+  .section-title { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+  .field-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field input[type=number] { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius-sm); color: var(--text); font-size: 15px; padding: 8px 12px; width: 140px; outline: none; transition: border-color 0.15s; }
+  .field input:focus { border-color: var(--green); }
+
+  .status-banner { border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 1rem; display: none; }
+  .status-banner.green { background: var(--green-bg); border: 1px solid rgba(29,206,138,0.3); }
+  .status-banner.amber { background: var(--amber-bg); border: 1px solid rgba(245,166,35,0.3); }
+  .status-banner.red { background: var(--red-bg); border: 1px solid rgba(226,75,74,0.3); }
+  .status-icon { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+  .status-icon.green { color: var(--green); }
+  .status-icon.amber { color: var(--amber); }
+  .status-icon.red { color: var(--red); }
+  .status-text { font-size: 15px; font-weight: 600; }
+  .status-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-bottom: 10px; }
+  @media(min-width:520px){ .kpi-grid { grid-template-columns: repeat(4,1fr); } }
+  .kpi { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.9rem 1rem; }
+  .kpi-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .kpi-value { font-size: 18px; font-weight: 600; }
+  .kpi-value.green { color: var(--green); }
+  .kpi-value.amber { color: var(--amber); }
+  .kpi-value.red { color: var(--red); }
+
+  .bar-wrap { margin: 1rem 0 1.5rem; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .bar-track-outer { position: relative; padding-bottom: 22px; }
+  .bar-track { background: var(--bg3); border-radius: 99px; height: 10px; overflow: hidden; }
+  .bar-fill { height: 10px; border-radius: 99px; transition: width 0.4s, background 0.4s; }
+  .bar-marker { position: absolute; top: 0; width: 2px; height: 10px; }
+  .bar-marker-label { position: absolute; top: 14px; font-size: 10px; transform: translateX(-50%); white-space: nowrap; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+
+  /* Einzeln Tab */
+  .monteur-header { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr auto; gap: 8px; padding: 0 10px; margin-bottom: 4px; }
+  .monteur-header span { font-size: 11px; color: var(--muted); }
+  .monteur-grid { display: grid; gap: 8px; }
+  .monteur-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr auto; gap: 8px; align-items: center; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; }
+  .monteur-row input { background: transparent; border: none; border-bottom: 1px solid var(--border2); color: var(--text); font-size: 14px; padding: 3px 0; outline: none; width: 100%; }
+  .monteur-row input:focus { border-bottom-color: var(--green); }
+  .del-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; }
+  .del-btn:hover { color: var(--red); }
+
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-gray { background: rgba(255,255,255,0.06); color: var(--muted); }
+
+  .result-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 1rem; }
+  .result-table th { font-size: 11px; color: var(--muted); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .result-table td { padding: 8px 8px; border-bottom: 1px solid var(--border); }
+  .result-table tfoot td { font-weight: 600; padding: 9px 8px; border-top: 1px solid var(--border2); border-bottom: none; }
+
+  .stufen-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .stufe-pill { font-size: 12px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--border2); color: var(--muted); }
+  .stufe-pill.active { background: var(--green-bg); border-color: var(--green); color: var(--green); font-weight: 600; }
+
+  .btn { background: var(--green); color: #0a1a12; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; padding: 9px 20px; cursor: pointer; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.85; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border2); border-radius: var(--radius-sm); font-size: 13px; padding: 7px 16px; cursor: pointer; }
+  .btn-ghost:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<header><div class="logo">HT <span>TRUCKS &amp; PARTS</span> &nbsp;|&nbsp; Leistungslohn Werkstatt</div></header>
+<main>
+  <h1>Bonus-Rechner Werkstatt</h1>
+  <p class="sub">Break-even: 98 AW/Tag · Bonus ab 105 AW/Tag · Nur invoiced AW</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('team')">👥 Team-Auswertung</button>
+    <button class="tab" onclick="switchTab('einzeln')">👤 Einzeln-Auswertung</button>
+  </div>
+
+  <!-- PARAMETER (gemeinsam) -->
+  <div class="section">
+    <div class="section-title">Parameter</div>
+    <div class="field-row">
+      <div class="field"><label>Arbeitstage / Monat</label><input type="number" id="arbeitstage" value="21" min="1" max="31" oninput="onChange()"></div>
+      <div class="field"><label>Ø Netto-Lohn / Monteur (€)</label><input type="number" id="netto" value="2500" min="500" max="10000" style="width:160px" oninput="onChange()"></div>
+      <div class="field"><label>Überstunden-Zuschlag (%)</label><input type="number" id="ue-zuschlag" value="25" min="0" max="100" style="width:120px" oninput="onChange()"></div>
+      <div class="field"><label>Stundensatz Überstunden (€)</label><input type="number" id="ue-satz" value="10" min="0" max="100" style="width:140px" oninput="onChange()"></div>
+    </div>
+  </div>
+
+  <!-- TAB: TEAM -->
+  <div id="tab-team" class="tab-content active">
+    <div class="section">
+      <div class="section-title">Werkstatt gesamt</div>
+      <div class="field-row">
+        <div class="field"><label>Anzahl Monteure</label><input type="number" id="t-anzahl" placeholder="z.B. 5" min="1" oninput="calcTeam()"></div>
+        <div class="field"><label>Invoiced AW gesamt (Monat)</label><input type="number" id="t-aw" placeholder="z.B. 13000" min="0" style="width:180px" oninput="calcTeam()"></div>
+        <div class="field"><label>Ø Überstunden / Monteur / Tag</label><input type="number" id="t-ue" placeholder="z.B. 1.5" min="0" step="0.5" style="width:180px" oninput="calcTeam()"></div>
+      </div>
+    </div>
+
+    <div class="section" id="t-results" style="display:none">
+      <div class="section-title">Auswertung Team</div>
+
+      <div id="t-banner" class="status-banner">
+        <div class="status-icon" id="t-icon"></div>
+        <div class="status-text" id="t-text"></div>
+        <div class="status-sub" id="t-sub"></div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-label"><span>Ø AW/Tag pro Monteur</span><span id="t-bar-val">—</span></div>
+        <div class="bar-track-outer">
+          <div class="bar-track"><div class="bar-fill" id="t-bar-fill" style="width:0%"></div></div>
+          <div class="bar-marker" id="t-m-be" style="background:var(--amber)"></div>
+          <div class="bar-marker-label" id="t-m-be-lbl" style="color:var(--amber)">98 Break-even</div>
+          <div class="bar-marker" id="t-m-bo" style="background:var(--green)"></div>
+          <div class="bar-marker-label" id="t-m-bo-lbl" style="color:var(--green)">105 Bonus</div>
+        </div>
+      </div>
+
+      <div class="stufen-pills" id="t-stufen"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Team-Ziel AW</div><div class="kpi-value" id="t-k-ziel">—</div></div>
+        <div class="kpi"><div class="kpi-label">Team-Ist AW</div><div class="kpi-value" id="t-k-ist">—</div></div>
+        <div class="kpi"><div class="kpi-label">Ø AW/Tag/Monteur</div><div class="kpi-value" id="t-k-avg">—</div></div>
+        <div class="kpi"><div class="kpi-label">Fehlende AW</div><div class="kpi-value" id="t-k-fehlt">—</div></div>
+      </div>
+      <div class="kpi-grid" style="margin-top:0">
+        <div class="kpi"><div class="kpi-label">Überstundenkosten gesamt</div><div class="kpi-value red" id="t-k-ue">—</div></div>
+        <div class="kpi"><div class="kpi-label">Bonus / Monteur</div><div class="kpi-value green" id="t-k-bonus">—</div></div>
+        <div class="kpi"><div class="kpi-label">Gesamtkosten Bonus</div><div class="kpi-value amber" id="t-k-gesamt">—</div></div>
+        <div class="kpi"><div class="kpi-label">Mehrkosten gesamt</div><div class="kpi-value red" id="t-k-mehr">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: EINZELN -->
+  <div id="tab-einzeln" class="tab-content">
+    <div class="section">
+      <div class="section-title">Monteure</div>
+      <div class="monteur-header">
+        <span>Name</span>
+        <span>AW gesamt (Monat)</span>
+        <span>Überstd. / Tag</span>
+        <span>Ø AW/Tag</span>
+        <span></span>
+      </div>
+      <div class="monteur-grid" id="e-list"></div>
+      <div style="margin-top:10px"><button class="btn-ghost" onclick="addMonteur()">+ Monteur hinzufügen</button></div>
+    </div>
+
+    <div class="section" id="e-results" style="display:none">
+      <div class="section-title">Auswertung Einzeln</div>
+
+      <div class="bar-wrap">
+        <div class="bar-label"><span>Team Ø AW/Tag</span><span id="e-bar-val">—</span></div>
+        <div class="bar-track-outer">
+          <div class="bar-track"><div class="bar-fill" id="e-bar-fill" style="width:0%"></div></div>
+          <div class="bar-marker" id="e-m-be" style="background:var(--amber)"></div>
+          <div class="bar-marker-label" id="e-m-be-lbl" style="color:var(--amber)">98 Break-even</div>
+          <div class="bar-marker" id="e-m-bo" style="background:var(--green)"></div>
+          <div class="bar-marker-label" id="e-m-bo-lbl" style="color:var(--green)">105 Bonus</div>
+        </div>
+      </div>
+
+      <div class="stufen-pills" id="e-stufen"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Monteure</div><div class="kpi-value" id="e-k-n">—</div></div>
+        <div class="kpi"><div class="kpi-label">Team AW gesamt</div><div class="kpi-value" id="e-k-aw">—</div></div>
+        <div class="kpi"><div class="kpi-label">Überstundenkosten</div><div class="kpi-value red" id="e-k-ue">—</div></div>
+        <div class="kpi"><div class="kpi-label">Gesamtkosten Bonus</div><div class="kpi-value amber" id="e-k-gesamt">—</div></div>
+      </div>
+
+      <table class="result-table">
+        <thead><tr>
+          <th>Name</th><th>AW ges.</th><th>Ø AW/Tag</th><th>ÜStd/Tag</th><th>ÜStd-Kosten/Mo</th><th>Stufe</th><th>Bonus</th>
+        </tr></thead>
+        <tbody id="e-tbody"></tbody>
+        <tfoot><tr>
+          <td>Gesamt</td>
+          <td id="e-f-aw">—</td>
+          <td id="e-f-avg">—</td>
+          <td id="e-f-ue-h">—</td>
+          <td id="e-f-ue-k" style="color:var(--red)">—</td>
+          <td></td>
+          <td id="e-f-bonus" style="color:var(--green)">—</td>
+        </tr></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:10px; margin-top:1.5rem">
+    <button class="btn" onclick="berechnen()">Berechnen</button>
+    <button class="btn-ghost" onclick="resetAll()">Zurücksetzen</button>
+  </div>
+</main>
+
+<script>
+const STUFEN = [
+  { label: '< 105',    min: 0,   max: 104.99, pct: 0  },
+  { label: '105–120',  min: 105, max: 120,    pct: 5  },
+  { label: '121–145',  min: 121, max: 145,    pct: 10 },
+  { label: '146+',     min: 146, max: 9999,   pct: 15 },
+];
+const MAX_AW = 170;
+let monteure = [], counter = 0;
+
+function fmt(n) { return Math.round(n).toLocaleString('de-DE'); }
+function fmtE(n) { return fmt(n) + ' €'; }
+function getTage() { return parseInt(document.getElementById('arbeitstage').value) || 21; }
+function getNetto() { return parseFloat(document.getElementById('netto').value) || 2500; }
+function getUeZuschlag() { return parseFloat(document.getElementById('ue-zuschlag').value) / 100 || 0.25; }
+function getUeSatz() { return parseFloat(document.getElementById('ue-satz').value) || 10; }
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (tab==='team'&&i===0)||(tab==='einzeln'&&i===1)));
+  document.getElementById('tab-team').classList.toggle('active', tab==='team');
+  document.getElementById('tab-einzeln').classList.toggle('active', tab==='einzeln');
+}
+
+function onChange() { calcTeam(); calcEinzeln(); }
+
+function setBar(fillId, valId, mBeId, mBeLblId, mBoId, mBoLblId, avg) {
+  const pct = Math.min(avg / MAX_AW * 100, 100);
+  const fill = document.getElementById(fillId);
+  fill.style.width = pct + '%';
+  fill.style.background = avg >= 105 ? 'var(--green)' : avg >= 98 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById(valId).textContent = avg.toFixed(1) + ' AW/Tag';
+  const bePct = (98 / MAX_AW * 100).toFixed(2) + '%';
+  const boPct = (105 / MAX_AW * 100).toFixed(2) + '%';
+  document.getElementById(mBeId).style.left = bePct;
+  document.getElementById(mBeLblId).style.left = bePct;
+  document.getElementById(mBoId).style.left = boPct;
+  document.getElementById(mBoLblId).style.left = boPct;
+}
+
+function setStufen(elId, avg) {
+  document.getElementById(elId).innerHTML = STUFEN.map(s => {
+    const active = avg >= s.min && avg <= s.max;
+    return `<div class="stufe-pill ${active?'active':''}">${s.label} AW/Tag → ${s.pct}%${active?' ✓':''}</div>`;
+  }).join('');
+}
+
+function ueKosten(ueProTag, tage, n) {
+  const satz = getUeSatz(), zuschlag = getUeZuschlag();
+  return ueProTag * satz * (1 + zuschlag) * tage * n;
+}
+
+function calcTeam() {
+  const tage = getTage(), netto = getNetto();
+  const n = parseInt(document.getElementById('t-anzahl').value) || 0;
+  const gaw = parseFloat(document.getElementById('t-aw').value) || 0;
+  const ueTag = parseFloat(document.getElementById('t-ue').value) || 0;
+  if (!n || !gaw) { document.getElementById('t-results').style.display='none'; return; }
+
+  document.getElementById('t-results').style.display = 'block';
+  const ziel = n * 105 * tage;
+  const be = n * 98 * tage;
+  const avg = gaw / tage / n;
+  const stufe = STUFEN.find(s => avg >= s.min && avg <= s.max) || STUFEN[0];
+  const bonusPro = netto * stufe.pct / 100;
+  const bonusGes = bonusPro * n;
+  const ueKos = ueKosten(ueTag, tage, n);
+  const mehr = bonusGes + ueKos;
+  const fehlt = Math.max(0, ziel - gaw);
+
+  setBar('t-bar-fill','t-bar-val','t-m-be','t-m-be-lbl','t-m-bo','t-m-bo-lbl', avg);
+  setStufen('t-stufen', avg);
+
+  document.getElementById('t-k-ziel').textContent = fmt(ziel);
+  document.getElementById('t-k-ist').textContent = fmt(gaw);
+  document.getElementById('t-k-avg').textContent = avg.toFixed(1);
+  const feEl = document.getElementById('t-k-fehlt');
+  feEl.textContent = fehlt > 0 ? fmt(fehlt)+' AW' : '✓ Ziel erreicht';
+  feEl.className = 'kpi-value ' + (fehlt > 0 ? 'amber' : 'green');
+  document.getElementById('t-k-ue').textContent = ueTag > 0 ? fmtE(ueKos) : '—';
+  document.getElementById('t-k-bonus').textContent = stufe.pct > 0 ? fmtE(bonusPro) : '—';
+  document.getElementById('t-k-gesamt').textContent = stufe.pct > 0 ? fmtE(bonusGes) : '—';
+  document.getElementById('t-k-mehr').textContent = mehr > 0 ? fmtE(mehr) : '—';
+
+  const banner = document.getElementById('t-banner');
+  const icon = document.getElementById('t-icon');
+  const text = document.getElementById('t-text');
+  const sub = document.getElementById('t-sub');
+  banner.style.display = 'block';
+  if (avg >= 105) {
+    banner.className='status-banner green'; icon.className='status-icon green';
+    icon.textContent='✓ Wirtschaftlich — Bonus wird ausgezahlt';
+    text.textContent = avg.toFixed(1)+' AW/Tag · Stufe '+stufe.pct+'% · Bonus '+fmtE(bonusGes)+' gesamt';
+    sub.textContent = ueTag > 0 ? 'Achtung: Überstundenkosten '+fmtE(ueKos)+' zusätzlich' : '';
+  } else if (avg >= 98) {
+    banner.className='status-banner amber'; icon.className='status-icon amber';
+    icon.textContent='⚠ Break-even Zone — kein Bonus';
+    text.textContent = 'Noch '+fmt(fehlt)+' AW fehlen zum Bonus-Ziel (105 AW/Tag)';
+    sub.textContent = ueTag > 0 ? 'Überstundenkosten '+fmtE(ueKos)+' laufen trotzdem' : '';
+  } else {
+    banner.className='status-banner red'; icon.className='status-icon red';
+    icon.textContent='✕ Unter Break-even — Verlust';
+    text.textContent = avg.toFixed(1)+' AW/Tag · Break-even bei 98 AW/Tag';
+    sub.textContent = 'Verlust + '+(ueTag>0?'Überstundenkosten '+fmtE(ueKos):'keine Überstunden');
+  }
+}
+
+function addMonteur(name='', aw='', ue='') {
+  const id = ++counter;
+  monteure.push(id);
+  const list = document.getElementById('e-list');
+  const row = document.createElement('div');
+  row.className = 'monteur-row'; row.id = 'row-'+id;
+  row.innerHTML = `
+    <input type="text" placeholder="Name" id="en-${id}" value="${name}">
+    <input type="number" placeholder="z.B. 2205" id="ea-${id}" value="${aw}" min="0">
+    <input type="number" placeholder="z.B. 1.5" id="eu-${id}" value="${ue}" min="0" step="0.5" style="width:80px">
+    <span style="font-size:13px;color:var(--muted)" id="eavg-${id}">—</span>
+    <button class="del-btn" onclick="removeMonteur(${id})">×</button>
+  `;
+  list.appendChild(row);
+  ['ea-','eu-'].forEach(p => document.getElementById(p+id)?.addEventListener('input', () => { updateAvg(id); calcEinzeln(); }));
+}
+
+function updateAvg(id) {
+  const aw = parseFloat(document.getElementById('ea-'+id)?.value)||0;
+  const avg = aw / getTage();
+  const el = document.getElementById('eavg-'+id);
+  if (!el) return;
+  el.textContent = aw > 0 ? avg.toFixed(1) : '—';
+  el.style.color = avg >= 105 ? 'var(--green)' : avg >= 98 ? 'var(--amber)' : 'var(--muted)';
+}
+
+function removeMonteur(id) {
+  monteure = monteure.filter(m => m !== id);
+  document.getElementById('row-'+id)?.remove();
+  calcEinzeln();
+}
+
+function calcEinzeln() {
+  const tage = getTage(), netto = getNetto();
+  const data = monteure.map(id => {
+    const name = document.getElementById('en-'+id)?.value || 'Monteur';
+    const aw = parseFloat(document.getElementById('ea-'+id)?.value)||0;
+    const ue = parseFloat(document.getElementById('eu-'+id)?.value)||0;
+    const avg = tage > 0 ? aw/tage : 0;
+    const uek = ueKosten(ue, tage, 1);
+    return { name, aw, avg, ue, uek };
+  });
+
+  const hasData = data.some(d => d.aw > 0);
+  document.getElementById('e-results').style.display = hasData ? 'block' : 'none';
+  if (!hasData) return;
+
+  const totalAW = data.reduce((s,d)=>s+d.aw,0);
+  const teamAvg = data.length > 0 ? totalAW/tage/data.length : 0;
+  const stufe = STUFEN.find(s => teamAvg >= s.min && teamAvg <= s.max) || STUFEN[0];
+  const bonusPro = netto * stufe.pct / 100;
+  const bonusGes = bonusPro * data.length;
+  const totalUe = data.reduce((s,d)=>s+d.uek,0);
+
+  setBar('e-bar-fill','e-bar-val','e-m-be','e-m-be-lbl','e-m-bo','e-m-bo-lbl', teamAvg);
+  setStufen('e-stufen', teamAvg);
+
+  document.getElementById('e-k-n').textContent = data.length;
+  document.getElementById('e-k-aw').textContent = fmt(totalAW);
+  document.getElementById('e-k-ue').textContent = totalUe > 0 ? fmtE(totalUe) : '—';
+  document.getElementById('e-k-gesamt').textContent = stufe.pct > 0 ? fmtE(bonusGes) : '—';
+
+  document.getElementById('e-tbody').innerHTML = data.map(d => {
+    const bc = stufe.pct===0?'badge-gray':stufe.pct===5?'badge-green':stufe.pct===10?'badge-amber':'badge-green';
+    return `<tr>
+      <td>${d.name}</td>
+      <td>${fmt(d.aw)}</td>
+      <td style="color:${d.avg>=105?'var(--green)':d.avg>=98?'var(--amber)':'var(--muted)'}">${d.avg.toFixed(1)}</td>
+      <td>${d.ue > 0 ? d.ue+'h' : '—'}</td>
+      <td style="color:${d.uek>0?'var(--red)':'var(--muted)'}">${d.uek>0?fmtE(d.uek):'—'}</td>
+      <td><span class="badge ${bc}">${stufe.pct>0?'+'+stufe.pct+'%':'kein Bonus'}</span></td>
+      <td style="font-weight:600;color:${stufe.pct>0?'var(--green)':'var(--muted)'}">${stufe.pct>0?fmtE(bonusPro):'—'}</td>
+    </tr>`;
+  }).join('');
+
+  const totalUeH = data.reduce((s,d)=>s+d.ue,0);
+  document.getElementById('e-f-aw').textContent = fmt(totalAW);
+  document.getElementById('e-f-avg').textContent = teamAvg.toFixed(1);
+  document.getElementById('e-f-ue-h').textContent = totalUeH > 0 ? totalUeH.toFixed(1)+'h' : '—';
+  document.getElementById('e-f-ue-k').textContent = totalUe > 0 ? fmtE(totalUe) : '—';
+  document.getElementById('e-f-bonus').textContent = stufe.pct > 0 ? fmtE(bonusGes) : '—';
+}
+
+function berechnen() { calcTeam(); calcEinzeln(); }
+
+function resetAll() {
+  monteure = []; counter = 0;
+  document.getElementById('e-list').innerHTML = '';
+  document.getElementById('e-results').style.display = 'none';
+  document.getElementById('t-results').style.display = 'none';
+  ['t-anzahl','t-aw','t-ue'].forEach(id => document.getElementById(id).value='');
+  addMonteur(); addMonteur();
+}
+
+addMonteur(); addMonteur();
+</script>
+</body>
+</html>
