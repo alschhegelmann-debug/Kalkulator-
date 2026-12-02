@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Werkstatt — Leistungslohn</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
   :root{
     --bg:#14181d;
@@ -65,6 +66,7 @@
   th.new-col{color:var(--amber);}
   td{padding:8px 8px; border-bottom:1px solid var(--line); font-family:var(--mono);}
   td input{padding:6px 8px; font-size:13px;}
+  td input[type=text]{min-width:170px;}
   tr:last-child td{border-bottom:none;}
   .stufe{padding:3px 9px; border-radius:20px; font-size:11.5px; font-weight:600; display:inline-block;}
   .stufe.unten{background:rgba(217,100,91,.18); color:var(--red);}
@@ -90,15 +92,77 @@
     margin-top:16px; line-height:1.5;
   }
   .note b{color:var(--amber);}
+
+  /* ---- Werkzeugleiste: Speichern / PDF / Drucken ---- */
+  .toolbar{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;}
+  .tbtn{
+    padding:10px 16px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:600;
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+  }
+  .tbtn:hover{border-color:var(--amber);}
+  .tbtn.primary{background:var(--amber); color:#1a1305; border-color:var(--amber);}
+  .saved-item{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line);}
+  .saved-item:last-child{border-bottom:none;}
+  .saved-item .n{flex:1;}
+  .saved-item .d{color:var(--text-dim); font-size:12px; font-family:var(--mono);}
+  .saved-item button{padding:6px 12px; font-size:13px;}
+  .empty{color:var(--text-dim); font-size:13px;}
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:var(--green); color:#fff; padding:10px 18px; border-radius:8px;
+    font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:50;
+  }
+  .toast.show{opacity:1;}
+  .print-date{display:none; color:var(--text-dim); font-size:12px; margin-top:6px;}
+  @media (max-width:700px){ table{display:block; overflow-x:auto; white-space:nowrap;} }
+
+  /* Helles Layout für Drucken und PDF */
+  body.paper, body.paper .panel, body.paper .kpi{background:#fff !important;}
+  body.paper{
+    --bg:#fff; --panel:#fff; --panel-2:#f3f4f6; --line:#cfd4da;
+    --text:#111; --text-dim:#555; --amber:#9a5b00; --green:#1d7a4c; --red:#b3261e;
+    padding:0;
+  }
+  body.paper .toolbar, body.paper .add, body.paper .rm, body.paper #savedPanel,
+  body.paper .note, body.paper .toast{display:none !important;}
+  body.paper .print-date{display:block;}
+  body.paper input{border:none; background:transparent; padding-left:0; color:#111;}
+  body.paper table{display:table; white-space:normal; font-size:11.5px;}
+  body.paper .panel{break-inside:avoid;}
+  @media print{
+    @page{size:A4 landscape; margin:12mm;}
+    body{background:#fff !important; color:#111 !important; padding:0 !important;
+      --bg:#fff; --panel:#fff; --panel-2:#f3f4f6; --line:#cfd4da;
+      --text:#111; --text-dim:#555; --amber:#9a5b00; --green:#1d7a4c; --red:#b3261e;}
+    .panel, .kpi{background:#fff !important; break-inside:avoid;}
+    .toolbar, .add, .rm, #savedPanel, .note, .toast{display:none !important;}
+    .print-date{display:block;}
+    input{border:none !important; background:transparent !important; padding-left:0 !important; color:#111 !important;}
+    table{display:table !important; white-space:normal !important; font-size:11.5px;}
+    .stufe{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="sheet">
   <header>
     <div class="eyebrow">WERKSTATT</div>
     <h1>Leistungslohn-Rechner</h1>
     <div class="sub">Break-even: <b id="beLabel">98</b> AW/Anwesenheitstag · Bonus ab <b id="bonusLabel">105</b> AW/Anwesenheitstag · nur invoiced AW</div>
+    <div class="print-date" id="printDate"></div>
+    <div class="toolbar">
+      <button class="tbtn primary" onclick="speichern()">💾 Speichern</button>
+      <button class="tbtn" onclick="zeigeGespeichert()">📂 Gespeichert <span id="savedCount"></span></button>
+      <button class="tbtn" onclick="pdfErstellen()">📄 PDF</button>
+      <button class="tbtn" onclick="drucken()">🖨 Drucken</button>
+      <button class="tbtn" onclick="neu()">＋ Neu</button>
+    </div>
   </header>
+
+  <div class="panel" id="savedPanel" style="display:none">
+    <h2>Gespeicherte Abrechnungen</h2>
+    <div id="savedList"></div>
+  </div>
 
   <div class="panel">
     <h2>Parameter</h2>
@@ -178,6 +242,7 @@ let rows = [
   { name: "Vasilii Caragheorghe", aw: 1950.39, urlaub: 6, uestd: 0 }
 ];
 
+function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 function fmt(n){ return n.toLocaleString('de-DE', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function fmt0(n){ return n.toLocaleString('de-DE', {maximumFractionDigits:1}); }
 
@@ -236,7 +301,7 @@ function render(){
     teamAnwesenheit += anwesenheit;
 
     return `<tr>
-      <td><input type="text" value="${r.name}" onchange="updateRow(${i},'name',this.value)"></td>
+      <td><input type="text" value="${esc(r.name)}" onchange="updateRow(${i},'name',this.value)"></td>
       <td><input type="number" step="0.01" value="${r.aw}" onchange="updateRow(${i},'aw',this.value)"></td>
       <td><input type="number" value="${r.urlaub}" onchange="updateRow(${i},'urlaub',this.value)"></td>
       <td>${fmt0(anwesenheit)}</td>
@@ -260,11 +325,108 @@ function render(){
     <div class="kpi"><div class="l">Bonuskosten gesamt</div><div class="v amber">${fmt(teamBonusKosten)} €</div></div>
     <div class="kpi"><div class="l">Mehrkosten gesamt</div><div class="v">${fmt(gesamtkosten)} €</div></div>
   `;
+  autoSpeichern();
 }
 
 ['pArbeitstage','pLohn','pZuschlag','pStundensatz','pBreakeven','pBonusSchwelle','pBonusRate','pDefaultUrlaub']
   .forEach(id => document.getElementById(id).addEventListener('input', render));
 
+// ---------- Speichern ----------
+const PARAM_IDS = ['pArbeitstage','pDefaultUrlaub','pLohn','pZuschlag','pStundensatz','pBreakeven','pBonusSchwelle','pBonusRate'];
+const KEY_AKTUELL = 'leistungslohn_aktuell';
+const KEY_LISTE = 'leistungslohn_gespeichert';
+
+function lesen(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch(e){ return fallback; } }
+function schreiben(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch(e){ return false; } }
+
+function zustand(){
+  const p = {};
+  PARAM_IDS.forEach(id => p[id] = document.getElementById(id).value);
+  return { params: p, rows: JSON.parse(JSON.stringify(rows)) };
+}
+function laden(z){
+  if (!z) return;
+  PARAM_IDS.forEach(id => { if (z.params && z.params[id] != null) document.getElementById(id).value = z.params[id]; });
+  if (Array.isArray(z.rows)) rows = z.rows;
+}
+function autoSpeichern(){ schreiben(KEY_AKTUELL, zustand()); }
+
+function speichern(){
+  const vorschlag = new Date().toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const name = prompt('Name für diese Abrechnung:', vorschlag);
+  if (name === null) return;
+  const liste = lesen(KEY_LISTE, []);
+  const eintrag = { name: name.trim() || vorschlag, datum: new Date().toISOString(), ...zustand() };
+  const i = liste.findIndex(e => e.name === eintrag.name);
+  if (i >= 0) { if (!confirm('„' + eintrag.name + '“ gibt es schon. Überschreiben?')) return; liste[i] = eintrag; }
+  else liste.unshift(eintrag);
+  if (schreiben(KEY_LISTE, liste)) toast('Gespeichert: ' + eintrag.name);
+  else toast('Speichern nicht möglich (Speicher voll?)');
+  zeigeListe();
+}
+function zeigeGespeichert(){
+  const el = document.getElementById('savedPanel');
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+  zeigeListe();
+}
+function zeigeListe(){
+  const liste = lesen(KEY_LISTE, []);
+  document.getElementById('savedCount').textContent = liste.length ? '(' + liste.length + ')' : '';
+  document.getElementById('savedList').innerHTML = liste.length ? liste.map((e,i) => `
+    <div class="saved-item">
+      <div class="n">${esc(e.name)}<div class="d">${new Date(e.datum).toLocaleString('de-DE')} · ${(e.rows||[]).length} Monteur(e)</div></div>
+      <button class="tbtn" onclick="oeffnen(${i})">Öffnen</button>
+      <button class="tbtn" onclick="loeschen(${i})">Löschen</button>
+    </div>`).join('') : '<div class="empty">Noch nichts gespeichert. Oben auf „Speichern“ tippen.</div>';
+}
+function oeffnen(i){
+  const e = lesen(KEY_LISTE, [])[i]; if (!e) return;
+  laden(e); render();
+  document.getElementById('savedPanel').style.display = 'none';
+  toast('Geöffnet: ' + e.name);
+}
+function loeschen(i){
+  const liste = lesen(KEY_LISTE, []);
+  if (!liste[i] || !confirm('„' + liste[i].name + '“ löschen?')) return;
+  liste.splice(i,1); schreiben(KEY_LISTE, liste); zeigeListe();
+}
+function neu(){
+  if (!confirm('Neue leere Abrechnung beginnen? Nicht gespeicherte Änderungen gehen verloren.')) return;
+  rows = [{ name: "Neuer Monteur", aw: 0, urlaub: parseFloat(document.getElementById('pDefaultUrlaub').value) || 0, uestd: 0 }];
+  render();
+}
+
+// ---------- PDF und Drucken ----------
+function setzeDatum(){
+  document.getElementById('printDate').textContent = 'Stand: ' + new Date().toLocaleString('de-DE');
+}
+function drucken(){ setzeDatum(); window.print(); }
+function pdfErstellen(){
+  if (typeof html2pdf === 'undefined') { toast('PDF-Funktion nicht geladen – bitte „Drucken“ → „Als PDF sichern“ nutzen'); return; }
+  setzeDatum();
+  document.body.classList.add('paper');
+  const datei = 'Leistungslohn_' + new Date().toLocaleDateString('de-DE').replace(/\./g,'-') + '.pdf';
+  html2pdf().set({
+    margin: 8, filename: datei,
+    image: { type: 'jpeg', quality: 0.95 },
+    html2canvas: { scale: 2, backgroundColor: '#ffffff' },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+    pagebreak: { mode: ['css', 'legacy'] }
+  }).from(document.getElementById('sheet')).save()
+    .then(() => toast('PDF heruntergeladen'))
+    .catch(() => toast('PDF konnte nicht erstellt werden'))
+    .finally(() => document.body.classList.remove('paper'));
+}
+
+function toast(msg){
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+laden(lesen(KEY_AKTUELL, null));
+zeigeListe();
 render();
 </script>
 </body>
